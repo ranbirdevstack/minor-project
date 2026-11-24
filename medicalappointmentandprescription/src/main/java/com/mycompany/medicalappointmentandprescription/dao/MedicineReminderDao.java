@@ -4,6 +4,7 @@ import com.mycompany.medicalappointmentandprescription.models.MedicineReminder;
 import com.mycompany.medicalappointmentandprescription.models.Patient;
 import com.mycompany.medicalappointmentandprescription.models.Prescription;
 import com.mycompany.medicalappointmentandprescription.models.MedicineDoseHistory;
+import com.mycompany.medicalappointmentandprescription.utils.ReminderScheduler;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -23,7 +24,10 @@ public class MedicineReminderDao {
     private final MedicineDoseHistoryDao mdhd =
             new MedicineDoseHistoryDao(this);
 
-    // In-memory fallback demo records
+    // =========================================
+    // IN-MEMORY FALLBACK DEMO RECORDS
+    // =========================================
+
     static {
         Reminders.add(new MedicineReminder(
                 1, 1, 1, "Paracetamol", "500mg",
@@ -404,158 +408,166 @@ public class MedicineReminderDao {
     }
 
     // =========================================
-// COMPLETE REMINDER
-// =========================================
+    // COMPLETE REMINDER
+    // =========================================
 
-public boolean completedReminder(int reminderId) {
+    public boolean completedReminder(int reminderId) {
 
-    return recordDoseAndReschedule(reminderId, "Given");
-}
-
-
-// =========================================
-// SKIP REMINDER
-// =========================================
-
-public boolean skippedReminder(int reminderId) {
-
-    return recordDoseAndReschedule(reminderId, "Skipped");
-}
-
-
-// =========================================
-// RECORD DOSE AND RESCHEDULE
-// USING SINGLE TRANSACTION
-// =========================================
-
-private boolean recordDoseAndReschedule(
-        int reminderId, String doseStatus) {
-
-    MedicineReminder r = findByReminderId(reminderId);
-
-    if (r == null
-            || (!"Pending".equalsIgnoreCase(r.getStatus())
-            && !"Snoozed".equalsIgnoreCase(r.getStatus()))) {
-
-        return false;
+        return recordDoseAndReschedule(reminderId, "Given");
     }
 
-    LocalDateTime now = LocalDateTime.now();
+    // =========================================
+    // SKIP REMINDER
+    // =========================================
 
-    LocalDateTime nextTime =
-            now.plusHours(r.getIntervalHours());
+    public boolean skippedReminder(int reminderId) {
 
-    MedicineDoseHistory mdh = new MedicineDoseHistory(
-            r.getReminderId(),
-            r.getPatientId(),
-            0,
-            r.getMedicineName(),
-            r.getDosage(),
-            r.getScheduledAt(),
-            now,
-            doseStatus
-    );
+        return recordDoseAndReschedule(reminderId, "Skipped");
+    }
 
-    String sql = "UPDATE medicine_reminders SET "
-            + "scheduled_at=?, snooze_until=NULL, status='Pending' "
-            + "WHERE reminder_id=? "
-            + "AND status IN ('Pending', 'Snoozed')";
+    // =========================================
+    // RECORD DOSE AND RESCHEDULE
+    // USING SINGLE TRANSACTION
+    // =========================================
 
-    Connection con = null;
+    private boolean recordDoseAndReschedule(
+            int reminderId, String doseStatus) {
 
-    try {
+        MedicineReminder r = findByReminderId(reminderId);
 
-        con = DBConnection.getConnection();
+        if (r == null
+                || (!"Pending".equalsIgnoreCase(r.getStatus())
+                && !"Snoozed".equalsIgnoreCase(r.getStatus()))) {
 
-        con.setAutoCommit(false);
-
-        // STEP 1: Save dose history using same connection
-
-        boolean historySaved = mdhd.addHistory(con, mdh);
-
-        if (!historySaved) {
-
-            con.rollback();
             return false;
         }
 
-        // STEP 2: Update reminder using same connection
+        LocalDateTime now = LocalDateTime.now();
 
-        try (PreparedStatement ps = con.prepareStatement(sql)) {
+        // Create dose history
 
-            ps.setTimestamp(1, Timestamp.valueOf(nextTime));
-            ps.setInt(2, reminderId);
+        MedicineDoseHistory mdh = new MedicineDoseHistory(
+                r.getReminderId(),
+                r.getPatientId(),
+                0,
+                r.getMedicineName(),
+                r.getDosage(),
+                r.getScheduledAt(),
+                now,
+                doseStatus
+        );
 
-            int rows = ps.executeUpdate();
+        Connection con = null;
 
-            if (rows != 1) {
+        try {
+
+            con = DBConnection.getConnection();
+
+            con.setAutoCommit(false);
+
+            // STEP 1: Insert dose history
+
+            boolean historySaved = mdhd.addHistory(con, mdh);
+
+            if (!historySaved) {
 
                 con.rollback();
                 return false;
             }
-        }
 
-        // STEP 3: Both operations successful
+            // STEP 2: Calculate next dose using ReminderScheduler
 
-        con.commit();
+            ReminderScheduler.scheduleNextDose(r, now);
 
-        // Refresh reminder data after commit
+            // STEP 3: Update reminder
 
-        syncRemindersFromDatabase();
+            String sql = "UPDATE medicine_reminders SET "
+                    + "scheduled_at=?, snooze_until=NULL, status='Pending' "
+                    + "WHERE reminder_id=? "
+                    + "AND status IN ('Pending', 'Snoozed')";
 
-        return true;
+            try (PreparedStatement ps = con.prepareStatement(sql)) {
 
-    } catch (SQLException e) {
+                ps.setTimestamp(
+                        1,
+                        Timestamp.valueOf(r.getScheduledAt())
+                );
 
-        if (con != null) {
+                ps.setInt(2, reminderId);
 
-            try {
-                con.rollback();
-            } catch (SQLException rollbackError) {
-                System.err.println(
-                        "Transaction Rollback Error: "
-                        + rollbackError.getMessage());
+                int rows = ps.executeUpdate();
+
+                if (rows != 1) {
+
+                    con.rollback();
+                    return false;
+                }
             }
-        }
 
-        if (!isConnectionFailure(e)) {
+            // STEP 4: Commit transaction
+
+            con.commit();
+
+            // STEP 5: Refresh reminder data
+
+            syncRemindersFromDatabase();
+
+            return true;
+
+        } catch (SQLException e) {
+
+            if (con != null) {
+
+                try {
+                    con.rollback();
+                } catch (SQLException rollbackError) {
+
+                    System.err.println(
+                            "Transaction Rollback Error: "
+                            + rollbackError.getMessage()
+                    );
+                }
+            }
+
+            if (!isConnectionFailure(e)) {
+
+                System.err.println(
+                        "Dose Transaction Error: " + e.getMessage());
+
+                return false;
+            }
+
+            // DATABASE UNAVAILABLE: IN-MEMORY FALLBACK
 
             System.err.println(
-                    "Dose Transaction Error: " + e.getMessage());
+                    "Database unavailable. Using in-memory fallback.");
 
-            return false;
-        }
+            // Calculate next dose
 
-        // Database unavailable: in-memory fallback
+            ReminderScheduler.scheduleNextDose(r, now);
 
-        System.err.println(
-                "Database unavailable. Using in-memory fallback.");
+            if (!mdhd.addHistory(mdh)) {
+                return false;
+            }
 
-        if (!mdhd.addHistory(mdh)) {
-            return false;
-        }
+            return true;
 
-        r.setScheduledAt(nextTime);
-        r.setSnoozeUntil(null);
-        r.setStatus("Pending");
+        } finally {
 
-        return true;
+            if (con != null) {
 
-    } finally {
+                try {
+                    con.setAutoCommit(true);
+                    con.close();
 
-        if (con != null) {
+                } catch (SQLException e) {
 
-            try {
-                con.setAutoCommit(true);
-                con.close();
-
-            } catch (SQLException e) {
-                System.err.println(
-                        "Connection Close Error: " + e.getMessage());
+                    System.err.println(
+                            "Connection Close Error: " + e.getMessage());
+                }
             }
         }
     }
-}
 
     // =========================================
     // DELETE REMINDER
@@ -570,6 +582,7 @@ private boolean recordDoseAndReschedule(
         }
 
         // Check dose history
+
         for (MedicineDoseHistory mdh : mdhd.findAll()) {
 
             if (mdh.getReminderId() == reminderId) {
@@ -664,6 +677,7 @@ private boolean recordDoseAndReschedule(
             nextReminderId = 1;
 
             for (MedicineReminder r : Reminders) {
+
                 if (r.getReminderId() >= nextReminderId) {
                     nextReminderId = r.getReminderId() + 1;
                 }
@@ -674,6 +688,7 @@ private boolean recordDoseAndReschedule(
         } catch (SQLException e) {
 
             if (!isConnectionFailure(e)) {
+
                 System.err.println(
                         "Sync Reminder Error: " + e.getMessage());
             }

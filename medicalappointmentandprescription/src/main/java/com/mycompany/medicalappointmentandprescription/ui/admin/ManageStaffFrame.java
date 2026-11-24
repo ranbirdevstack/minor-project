@@ -202,6 +202,7 @@ public class ManageStaffFrame extends javax.swing.JFrame {
         lblsearch.setText("Search Staff");
 
         txtsearch.setFont(new java.awt.Font("Times New Roman", 0, 12)); // NOI18N
+        txtsearch.addActionListener(this::txtsearchActionPerformed);
 
         btnsearch.setFont(new java.awt.Font("Times New Roman", 0, 12)); // NOI18N
         btnsearch.setText("Search");
@@ -354,6 +355,10 @@ public class ManageStaffFrame extends javax.swing.JFrame {
         loadStaff();
         btnrefresh.setText("↺ Refresh");
     }//GEN-LAST:event_btnaddActionPerformed
+
+    private void txtsearchActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_txtsearchActionPerformed
+        searchStaff();
+    }//GEN-LAST:event_txtsearchActionPerformed
 
     /**
      * @param args the command line arguments

@@ -349,4 +349,13 @@ CREATE TABLE IF NOT EXISTS medicine_dose_history (
 
 ) ENGINE=InnoDB;
 
-
+CREATE TABLE medicine_reminder_notifications (
+    notification_id INT PRIMARY KEY AUTO_INCREMENT,
+    reminder_id INT NOT NULL,
+    patient_id INT NOT NULL,
+    sent_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    status VARCHAR(20) NOT NULL DEFAULT 'Pending',
+    CONSTRAINT fk_notification_reminder FOREIGN KEY (reminder_id) REFERENCES medicine_reminders(reminder_id) ON UPDATE CASCADE ON DELETE RESTRICT,
+    CONSTRAINT fk_notification_patient FOREIGN KEY (patient_id) REFERENCES patients(patient_id) ON UPDATE CASCADE ON DELETE RESTRICT,
+    CONSTRAINT chk_notification_status CHECK (status IN ('Pending', 'Acknowledged', 'Completed', 'Skipped'))
+);

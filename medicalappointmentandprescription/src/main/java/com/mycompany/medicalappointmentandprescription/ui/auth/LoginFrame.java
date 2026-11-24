@@ -10,6 +10,8 @@ import com.mycompany.medicalappointmentandprescription.ui.doctor.AppointmentDash
 import com.mycompany.medicalappointmentandprescription.ui.staff.AppointmentDashboardStaffFrame;
 import javax.swing.JFrame;
 import javax.swing.JOptionPane;
+import com.mycompany.medicalappointmentandprescription.dao.DoctorDao;
+import com.mycompany.medicalappointmentandprescription.models.Doctor;
 
 /**
  *
@@ -151,7 +153,26 @@ public class LoginFrame extends javax.swing.JFrame {
      if("Admin".equalsIgnoreCase(role))
          dashboard= new AdminDashboardFrame();
      else if ("Doctor".equalsIgnoreCase(role))
-         dashboard= new AppointmentDashboardDoctorFrame(u.getUserId());
+     {
+          DoctorDao doctorDao = new DoctorDao();
+
+    Doctor doctor = doctorDao.findByUserId(u.getUserId());
+
+    if (doctor == null) {
+        JOptionPane.showMessageDialog(
+                this,
+                "Doctor details not found.",
+                "Login Error",
+                JOptionPane.ERROR_MESSAGE
+        );
+        return;
+    }
+
+    dashboard = new AppointmentDashboardDoctorFrame(
+            doctor.getDoctorId()
+    );
+
+     }
      else if ("Receptionist".equalsIgnoreCase(role)||"Staff".equalsIgnoreCase(role))
          dashboard = new AppointmentDashboardStaffFrame(u.getUserId());
      if(dashboard != null)

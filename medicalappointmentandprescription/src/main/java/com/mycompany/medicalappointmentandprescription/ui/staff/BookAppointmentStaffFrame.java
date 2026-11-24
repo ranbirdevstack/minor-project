@@ -1122,6 +1122,7 @@ private static final int SLOT_INTERVAL_MINUTES = 30;
         lblpatientid.setText("Patient Id");
 
         txtpatientid.setFont(new java.awt.Font("Times New Roman", 0, 12)); // NOI18N
+        txtpatientid.addActionListener(this::txtpatientidActionPerformed);
 
         btnsearch.setFont(new java.awt.Font("Times New Roman", 0, 12)); // NOI18N
         btnsearch.setText("Search");
@@ -1457,6 +1458,10 @@ private static final int SLOT_INTERVAL_MINUTES = 30;
     private void btnclearActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnclearActionPerformed
         clearForm();
     }//GEN-LAST:event_btnclearActionPerformed
+
+    private void txtpatientidActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_txtpatientidActionPerformed
+        searchPatient();
+    }//GEN-LAST:event_txtpatientidActionPerformed
 
     /**
      * @param args the command line arguments

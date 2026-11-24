@@ -487,7 +487,66 @@ public class ManageAppointmentsStaffFrame extends javax.swing.JFrame {
     }//GEN-LAST:event_btnbackActionPerformed
 
     private void txtsearchActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_txtsearchActionPerformed
-        // TODO add your handling code here:
+        String key = txtsearch.getText().trim().toLowerCase();
+
+    if (key.isEmpty()) {
+        JOptionPane.showMessageDialog(
+                this,
+                "Please enter Appointment ID, Patient ID or Patient Name.",
+                "Search Appointment",
+                JOptionPane.WARNING_MESSAGE
+        );
+        return;
+    }
+
+    DefaultTableModel tableModel =
+            (DefaultTableModel) tblappointmentlist.getModel();
+
+    tableModel.setRowCount(0);
+
+    for (Appointment a : ad.findAll()) {
+
+        Patient p = pd.findByPatientId(a.getPatientId());
+
+        Doctor d = dd.findByDoctorId(a.getDoctorId());
+
+        if (p == null || d == null) {
+            continue;
+        }
+
+        boolean matchAppointmentId =
+                String.valueOf(a.getAppointmentId()).contains(key);
+
+        boolean matchPatientId =
+                String.valueOf(p.getPatientId()).contains(key);
+
+        boolean matchPatientName =
+                p.getFullName().toLowerCase().contains(key);
+
+        if (matchAppointmentId || matchPatientId || matchPatientName) {
+
+            tableModel.addRow(new Object[]{
+                a.getAppointmentId(),
+                p.getFullName(),
+                p.getPatientId(),
+                a.getAppointmentDate(),
+                d.getDoctorName(),
+                a.getAppointmentTime(),
+                a.getStatus(),
+                "View Details"
+            });
+        }
+    }
+
+    if (tableModel.getRowCount() == 0) {
+
+        JOptionPane.showMessageDialog(
+                this,
+                "No Appointment Found.",
+                "Search Result",
+                JOptionPane.INFORMATION_MESSAGE
+        );
+    }
     }//GEN-LAST:event_txtsearchActionPerformed
 
     private void btnsearchActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnsearchActionPerformed

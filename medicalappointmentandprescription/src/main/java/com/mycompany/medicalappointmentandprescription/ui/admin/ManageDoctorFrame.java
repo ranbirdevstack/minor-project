@@ -120,6 +120,7 @@ public class ManageDoctorFrame extends javax.swing.JFrame {
         lblsearch.setText("Search Doctor");
 
         txtsearch.setFont(new java.awt.Font("Times New Roman", 0, 12)); // NOI18N
+        txtsearch.addActionListener(this::txtsearchActionPerformed);
 
         btnsearch.setFont(new java.awt.Font("Times New Roman", 0, 12)); // NOI18N
         btnsearch.setText("Search");
@@ -300,6 +301,10 @@ public class ManageDoctorFrame extends javax.swing.JFrame {
         loadDoctors();
         btnrefresh.setText("↺ Refresh");
     }//GEN-LAST:event_btnaddDoctorActionPerformed
+
+    private void txtsearchActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_txtsearchActionPerformed
+         searchDoctor();
+    }//GEN-LAST:event_txtsearchActionPerformed
     
     /**
      * @param args the command line arguments

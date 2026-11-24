@@ -6,7 +6,9 @@ package com.mycompany.medicalappointmentandprescription.ui.staff;
 import com.mycompany.medicalappointmentandprescription.dao.MedicineReminderDao;
 import com.mycompany.medicalappointmentandprescription.dao.MedicineDoseHistoryDao;
 import com.mycompany.medicalappointmentandprescription.dao.PatientDao;
-
+import com.mycompany.medicalappointmentandprescription.dao.MedicineReminderNotificationDao;
+import com.mycompany.medicalappointmentandprescription.models.MedicineReminderNotification;
+import java.util.List;
 import com.mycompany.medicalappointmentandprescription.models.MedicineReminder;
 import com.mycompany.medicalappointmentandprescription.models.MedicineDoseHistory;
 import com.mycompany.medicalappointmentandprescription.models.Patient;
@@ -26,6 +28,7 @@ public class MedicineAdministrationDialog extends javax.swing.JDialog {
     private final PatientDao pd = new PatientDao();
     private Timer doseStatusTimer;
 private LocalDateTime activeDueTime;
+private final MedicineReminderNotificationDao notificationDao =new MedicineReminderNotificationDao();
 private String reminderStatus;
 
     private static final DateTimeFormatter FORMATTER =DateTimeFormatter.ofPattern("dd-MM-yyyy hh:mm a");
@@ -124,11 +127,33 @@ private String reminderStatus;
     btnskipped.setVisible(true);
 
     updateDoseStatus();
-
-    // Every second system time check hoga
     doseStatusTimer = new Timer(1000, e -> updateDoseStatus());
 
     doseStatusTimer.start();
+}
+private void updateNotificationStatus(String status) {
+
+    List<MedicineReminderNotification> notifications =
+            notificationDao.findByReminderId(reminderId);
+
+    if (notifications == null || notifications.isEmpty()) {
+        return;
+    }
+    for (MedicineReminderNotification notification : notifications) {
+
+        String currentStatus = notification.getStatus();
+
+        if ("Pending".equalsIgnoreCase(currentStatus)
+                || "Acknowledged".equalsIgnoreCase(currentStatus)) {
+
+            notificationDao.updateStatus(
+                    notification.getNotificationId(),
+                    status
+            );
+
+            return;
+        }
+    }
 }
  private void updateDoseStatus() {
 
@@ -444,19 +469,20 @@ public void dispose() {
                     .addComponent(lbldosagename, javax.swing.GroupLayout.PREFERRED_SIZE, 17, javax.swing.GroupLayout.PREFERRED_SIZE)
                     .addComponent(lbldosagenamevalue, javax.swing.GroupLayout.PREFERRED_SIZE, 17, javax.swing.GroupLayout.PREFERRED_SIZE))
                 .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
-                    .addComponent(lblscheduleddate, javax.swing.GroupLayout.PREFERRED_SIZE, 17, javax.swing.GroupLayout.PREFERRED_SIZE)
-                    .addComponent(lblscheduleddatevalue, javax.swing.GroupLayout.PREFERRED_SIZE, 17, javax.swing.GroupLayout.PREFERRED_SIZE)
+                .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
                     .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
                         .addComponent(lbldosage, javax.swing.GroupLayout.PREFERRED_SIZE, 17, javax.swing.GroupLayout.PREFERRED_SIZE)
-                        .addComponent(lbldosagevalue, javax.swing.GroupLayout.PREFERRED_SIZE, 17, javax.swing.GroupLayout.PREFERRED_SIZE)))
+                        .addComponent(lbldosagevalue, javax.swing.GroupLayout.PREFERRED_SIZE, 17, javax.swing.GroupLayout.PREFERRED_SIZE))
+                    .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
+                        .addComponent(lblscheduleddate, javax.swing.GroupLayout.PREFERRED_SIZE, 17, javax.swing.GroupLayout.PREFERRED_SIZE)
+                        .addComponent(lblscheduleddatevalue, javax.swing.GroupLayout.PREFERRED_SIZE, 17, javax.swing.GroupLayout.PREFERRED_SIZE)))
                 .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
-                    .addComponent(lblstatus, javax.swing.GroupLayout.PREFERRED_SIZE, 17, javax.swing.GroupLayout.PREFERRED_SIZE)
+                .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
                     .addComponent(lblstatusvalue, javax.swing.GroupLayout.PREFERRED_SIZE, 17, javax.swing.GroupLayout.PREFERRED_SIZE)
                     .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
                         .addComponent(lblactiondate, javax.swing.GroupLayout.PREFERRED_SIZE, 17, javax.swing.GroupLayout.PREFERRED_SIZE)
-                        .addComponent(lblactiondatevalue, javax.swing.GroupLayout.PREFERRED_SIZE, 17, javax.swing.GroupLayout.PREFERRED_SIZE)))
+                        .addComponent(lblactiondatevalue, javax.swing.GroupLayout.PREFERRED_SIZE, 17, javax.swing.GroupLayout.PREFERRED_SIZE))
+                    .addComponent(lblstatus, javax.swing.GroupLayout.PREFERRED_SIZE, 17, javax.swing.GroupLayout.PREFERRED_SIZE))
                 .addGap(28, 28, 28)
                 .addComponent(lbladminstrator, javax.swing.GroupLayout.PREFERRED_SIZE, 17, javax.swing.GroupLayout.PREFERRED_SIZE)
                 .addGap(35, 35, 35)
@@ -484,17 +510,17 @@ public void dispose() {
     if (confirm != JOptionPane.YES_OPTION) {
         return;
     }
+if (mrd.completedReminder(reminderId)) {
 
-    if (mrd.completedReminder(reminderId)) {
+    updateNotificationStatus("Completed");
 
-        JOptionPane.showMessageDialog(
-                this,
-                "Medicine marked as Given successfully."
-        );
+    JOptionPane.showMessageDialog(
+            this,
+            "Medicine marked as Given successfully."
+    );
 
-        dispose();
-
-    } else {
+    dispose();
+} else {
 
         JOptionPane.showMessageDialog(
                 this,
@@ -516,7 +542,7 @@ public void dispose() {
     }
 
     if (mrd.skippedReminder(reminderId)) {
-
+       updateNotificationStatus("Skipped");
         JOptionPane.showMessageDialog(
                 this,
                 "Medicine marked as Skipped successfully."
