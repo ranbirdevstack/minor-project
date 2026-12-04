@@ -465,6 +465,12 @@ public class DatabaseSeeder {
                         "Cetirizine", "10mg",
                         appointment5Time, "Given"
                 );
+                insertNotification(con, 1, "Completed");
+insertNotification(con, 2, "Pending");
+insertNotification(con, 3, "Acknowledged");
+insertNotification(con, 4, "Completed");
+insertNotification(con, 5, "Skipped");
+insertNotification(con, 6, "Pending");
 
                 // =========================================
                 // COMMIT
@@ -870,6 +876,24 @@ public class DatabaseSeeder {
                 status
         );
     }
+   private static int insertNotification(
+        Connection con,
+        int reminderId,
+        String status
+) throws SQLException {
+
+    String sql = "INSERT INTO medicine_reminder_notifications "
+            + "(reminder_id, patient_id, sent_at, status) "
+            + "SELECT reminder_id, patient_id, CURRENT_TIMESTAMP, ?, "
+            + "FROM medicine_reminders WHERE reminder_id = ?";
+
+    return insertAndGetId(
+            con,
+            sql,
+            status,
+            reminderId
+    );
+}
 
     // =========================================
     // COMMON INSERT METHOD
