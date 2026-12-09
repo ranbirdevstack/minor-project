@@ -43,15 +43,19 @@ public class BookingDialogUnavailable extends javax.swing.JDialog {
     public BookingDialogUnavailable(BookAppointmentStaffFrame parent, boolean modal,Patient patient,Doctor doctor,LocalDate selectedDate,LocalTime selectedTime) {
         super(parent, modal);
         initComponents();
-         this.selectedPatient = patient;
-        this.selectedDoctor = doctor;
-       this.parentFrame = parent;
+          this.selectedPatient = patient;
+    this.selectedDoctor = doctor;
+    this.parentFrame = parent;
 
-        this.originalDate = selectedDate;
-       this.originalTime = selectedTime;
+    this.originalDate = selectedDate;
+    this.originalTime = selectedTime;
 
     loadAppointmentDetails();
+
     addAlternativeSlotListeners();
+
+    loadAlternativeTimeSlots();
+
     }
     private void loadAppointmentDetails() {
 
