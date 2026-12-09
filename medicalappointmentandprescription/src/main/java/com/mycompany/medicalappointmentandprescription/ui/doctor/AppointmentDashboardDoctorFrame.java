@@ -674,8 +674,11 @@ upcomingActionColumn.setCellEditor(
     }//GEN-LAST:event_btnclinicalhistoryActionPerformed
 
     private void btnreportActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnreportActionPerformed
-       ReportDoctorFrame frame=new ReportDoctorFrame(this,1);
-       frame.setLocationRelativeTo(this);
+    
+    ReportDoctorFrame frame =
+            new ReportDoctorFrame(this, doctorId);
+
+    frame.setLocationRelativeTo(this);
     frame.setVisible(true);
        
     }//GEN-LAST:event_btnreportActionPerformed
