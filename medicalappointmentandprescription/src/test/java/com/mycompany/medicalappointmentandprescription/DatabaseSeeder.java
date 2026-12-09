@@ -465,12 +465,14 @@ public class DatabaseSeeder {
                         "Cetirizine", "10mg",
                         appointment5Time, "Given"
                 );
-                insertNotification(con, 1, "Completed");
-insertNotification(con, 2, "Pending");
-insertNotification(con, 3, "Acknowledged");
-insertNotification(con, 4, "Completed");
-insertNotification(con, 5, "Skipped");
-insertNotification(con, 6, "Pending");
+                
+insertNotification(con, reminder1, "Completed");
+insertNotification(con, reminder2, "Pending");
+insertNotification(con, reminder3, "Acknowledged");
+insertNotification(con, reminder4, "Completed");
+insertNotification(con, reminder5, "Skipped");
+insertNotification(con, reminder6, "Pending");
+
 
                 // =========================================
                 // COMMIT
@@ -876,24 +878,52 @@ insertNotification(con, 6, "Pending");
                 status
         );
     }
-   private static int insertNotification(
+  
+private static int insertNotification(
         Connection con,
         int reminderId,
         String status
 ) throws SQLException {
 
-    String sql = "INSERT INTO medicine_reminder_notifications "
+    // Step 1: Get patient_id using reminder_id
+    String selectSql =
+            "SELECT patient_id FROM medicine_reminders "
+            + "WHERE reminder_id = ?";
+
+    int patientId;
+
+    try (PreparedStatement ps = con.prepareStatement(selectSql)) {
+
+        ps.setInt(1, reminderId);
+
+        try (ResultSet rs = ps.executeQuery()) {
+
+            if (!rs.next()) {
+                throw new SQLException(
+                        "No medicine reminder found for ID: "
+                        + reminderId
+                );
+            }
+
+            patientId = rs.getInt("patient_id");
+        }
+    }
+
+    // Step 2: Insert notification and retrieve generated ID
+    String insertSql =
+            "INSERT INTO medicine_reminder_notifications "
             + "(reminder_id, patient_id, sent_at, status) "
-            + "SELECT reminder_id, patient_id, CURRENT_TIMESTAMP, ?, "
-            + "FROM medicine_reminders WHERE reminder_id = ?";
+            + "VALUES (?, ?, CURRENT_TIMESTAMP, ?)";
 
     return insertAndGetId(
             con,
-            sql,
-            status,
-            reminderId
+            insertSql,
+            reminderId,
+            patientId,
+            status
     );
 }
+
 
     // =========================================
     // COMMON INSERT METHOD
